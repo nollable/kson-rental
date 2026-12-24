@@ -24,7 +24,7 @@
   --text-strong: #ffffff;
   --text-secondary: #c2c0b6;
   --text-label: #d6d4cc;
-  --text-muted: #8a887f;
+  --text-muted: #a6a59e;
   --nav-text: #c2c0b6;
 
   --border: #3a3a37;
@@ -34,12 +34,12 @@
   --border-btn: #4a4945;
   --border-btn-hover: #6b6a64;
 
-  --accent: #c96442;
+  --accent: #b55a3b;
   --accent-hover: #d97757;
-  --accent-text: #e08a6d;
+  --accent-text: #e29074;
   --accent-ring: rgba(217, 119, 87, 0.3);
   --on-accent: #ffffff;
-  --link: #e08a6d;
+  --link: #e29074;
   --link-hover: #ecab92;
 
   --overlay: rgba(0, 0, 0, 0.6);
@@ -85,7 +85,7 @@
   --text-strong: #150d2b;
   --text-secondary: #4c4266;
   --text-label: #3a3052;
-  --text-muted: #857a9e;
+  --text-muted: #6e6583;
   --nav-text: #3a3052;
 
   --border: #e6dcf7;
@@ -97,9 +97,9 @@
 
   --accent: #7c3aed;
   --accent-hover: #6d28d9;
-  --accent-text: #7c3aed;
+  --accent-text: #7537df;
   --accent-ring: rgba(124, 58, 237, 0.22);
-  --link: #c026d3;
+  --link: #b123c2;
   --link-hover: #a21caf;
 
   --info-bg: #f6f0ff;
@@ -136,7 +136,7 @@
   --text-strong: #ffffff;
   --text-secondary: #c9b6e8;
   --text-label: #ddd0f2;
-  --text-muted: #9583b6;
+  --text-muted: #9c8cbb;
   --nav-text: #c9b6e8;
 
   --border: #3a2a57;
@@ -146,7 +146,7 @@
   --border-btn: #4e3a72;
   --border-btn-hover: #7a5fae;
 
-  --accent: #e8288a;
+  --accent: #d82580;
   --accent-hover: #ff4fa5;
   --accent-text: #ff7ac0;
   --accent-ring: rgba(255, 46, 151, 0.35);
@@ -200,7 +200,7 @@
 }
 
 [data-theme='synthwave'] {
-  --gradient-end: #8b5cf6;
+  --gradient-end: #8457ea;
 }
 
 /* ===== Skog: mörk mossa + ljusgrönt ===== */
@@ -221,7 +221,7 @@
   --text-strong: #ffffff;
   --text-secondary: #a9bdae;
   --text-label: #c6d6ca;
-  --text-muted: #7a8f80;
+  --text-muted: #899b8e;
   --nav-text: #a9bdae;
 
   --border: #26362b;
@@ -231,7 +231,7 @@
   --border-btn: #364a3c;
   --border-btn-hover: #557560;
 
-  --accent: #2b8f52;
+  --accent: #28854c;
   --accent-hover: #34a560;
   --accent-text: #7fd69c;
   --accent-ring: rgba(63, 181, 107, 0.35);

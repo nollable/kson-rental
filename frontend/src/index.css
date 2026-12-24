@@ -27,7 +27,7 @@
   --text-strong: #000;
   --text-secondary: #444;
   --text-label: #333;
-  --text-muted: #888;
+  --text-muted: #6b6b6b;
   --nav-text: #313131;
 
   /* Kanter */
@@ -39,12 +39,12 @@
   --border-btn-hover: #999;
 
   /* Accent */
-  --accent: #3a7afe;
+  --accent: #346ee5;
   --accent-hover: #2f63d4;
-  --accent-text: #3a7afe;
+  --accent-text: #2d5fc6;
   --accent-ring: rgba(58, 122, 254, 0.2);
   --on-accent: #ffffff;
-  --link: #0077cc;
+  --link: #006dbc;
   --link-hover: #005fa3;
 
   /* Övrigt */
@@ -58,7 +58,7 @@
   --status-ended-border: #ffb3b3;
   --info-bg: #f0f6ff;
   --info-border: #c9dcff;
-  --promo-hint: #b7791f;
+  --promo-hint: #9f691b;
   --promo-code-bg: #fff8ec;
   --pi-border: #2f855a;
   --pi-bg: #f0faf4;
@@ -96,7 +96,7 @@
   --text-strong: #ffffff;
   --text-secondary: #aeb7c6;
   --text-label: #c9d0db;
-  --text-muted: #7c8698;
+  --text-muted: #8c95a4;
   --nav-text: #aeb7c6;
 
   --border: #2a3140;
@@ -106,7 +106,7 @@
   --border-btn: #3a4354;
   --border-btn-hover: #5b6880;
 
-  --accent: #3a7afe;
+  --accent: #346ee5;
   --accent-hover: #5b8fff;
   --accent-text: #7fa6ff;
   --accent-ring: rgba(58, 122, 254, 0.35);
