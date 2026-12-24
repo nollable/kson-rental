@@ -254,7 +254,11 @@ export default function Home() {
           </Stop>
 
           <Stop when="Vecka 2–6" title="Bilarna flyttar in">
-            <div className="fleet" aria-label="Först en bil, sedan två, sedan fyra">
+            <div
+              className="fleet"
+              role="img"
+              aria-label="Först en bil, sedan två, sedan fyra"
+            >
               <div className="fleet-row">
                 <CarSide className="fleet-car" />
               </div>

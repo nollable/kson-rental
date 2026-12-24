@@ -159,7 +159,7 @@ export default function Promos() {
               },
             })}
           >
-            <h4>{item.title}</h4>
+            <h2>{item.title}</h2>
             <p>{item.text}</p>
             {item.action === 'points' && (
               <p className="promo-points">
