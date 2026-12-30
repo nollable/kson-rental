@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import Modal, { Field } from './Modal'
 import { getErrorMessage } from '../utils/apiError'
+import { apiFetch } from '../utils/api'
+import { getStoredUser } from '../utils/session'
 
 export default function EditUserModal({ user, onClose, onUpdated, isAdmin }) {
   const [form, setForm] = useState({
@@ -13,8 +15,6 @@ export default function EditUserModal({ user, onClose, onUpdated, isAdmin }) {
     role: '',
     noOfOrders: 0,
   })
-
-  const auth = localStorage.getItem('auth')
 
   // Load initial values from selected user
   useEffect(() => {
@@ -40,7 +40,7 @@ export default function EditUserModal({ user, onClose, onUpdated, isAdmin }) {
   }
 
   async function handleSubmit(e) {
-    if (!isAdmin && user.id !== JSON.parse(localStorage.getItem('user')).id) {
+    if (!isAdmin && user.id !== getStoredUser().id) {
       alert('Du kan bara ändra ditt eget konto.')
       return
     }
@@ -62,10 +62,9 @@ export default function EditUserModal({ user, onClose, onUpdated, isAdmin }) {
       body.role = form.role
     }
 
-    const res = await fetch(`/api/v1/users/${user.id}`, {
+    const res = await apiFetch(`/api/v1/users/${user.id}`, {
       method: 'PUT',
       headers: {
-        Authorization: 'Basic ' + auth,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),

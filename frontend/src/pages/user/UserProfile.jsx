@@ -1,34 +1,32 @@
 import { useState, useEffect } from 'react'
 import EditUserModal from '../../components/EditUserModal'
 import '../../styles/Profile.css'
+import { apiFetch } from '../../utils/api'
+import { getStoredUser, storeUser } from '../../utils/session'
 
 // Hämtar profilen från backenden och sparar den i localStorage.
 // Det sparade objektet kommer från inloggningen och har isAdmin, som
 // /users/{id} inte skickar. Därför slås de ihop i stället för att skrivas över,
 // annars försvinner adminmenyn när en admin öppnar sin profil.
-async function fetchProfile(id, auth) {
-  const res = await fetch(`/api/v1/users/${id}`, {
-    headers: { Authorization: 'Basic ' + auth },
-  })
+async function fetchProfile(id) {
+  const res = await apiFetch(`/api/v1/users/${id}`)
   if (!res.ok) return null
 
   const data = await res.json()
-  const stored = JSON.parse(localStorage.getItem('user')) ?? {}
-  localStorage.setItem('user', JSON.stringify({ ...stored, ...data }))
+  storeUser({ ...getStoredUser(), ...data })
   return data
 }
 
 export default function UserProfile() {
-  const auth = localStorage.getItem('auth')
-  const storedUser = JSON.parse(localStorage.getItem('user')) // innehåller id
+  const storedUser = getStoredUser() // innehåller id
   const [currentUser, setCurrentUser] = useState(null)
   const [isEditing, setIsEditing] = useState(false)
 
   useEffect(() => {
-    fetchProfile(storedUser.id, auth).then(data => {
+    fetchProfile(storedUser.id).then(data => {
       if (data) setCurrentUser(data)
     })
-  }, [auth, storedUser.id])
+  }, [storedUser.id])
 
   if (!currentUser) {
     return (
@@ -98,7 +96,7 @@ export default function UserProfile() {
             onClose={() => setIsEditing(false)}
             onUpdated={async () => {
               // Hämta profilen på nytt från backenden efter ändringen
-              const updated = await fetchProfile(currentUser.id, auth)
+              const updated = await fetchProfile(currentUser.id)
               if (updated) setCurrentUser(updated)
             }}
             isAdmin={false}

@@ -15,10 +15,12 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -53,6 +55,11 @@ class CarControllerTest {
 
     private Car car;
 
+    /** Kör anropet som den användaren, med den riktiga User-entiteten som principal. */
+    private RequestPostProcessor login(String username) {
+        return user(userRepo.findByUsername(username).orElseThrow());
+    }
+
     @BeforeEach
     void setUp() {
         bookingRepo.deleteAll();
@@ -75,7 +82,8 @@ class CarControllerTest {
 
     private static MockMultipartHttpServletRequestBuilder updateCarRequest(Object id, String price) {
         MockMultipartHttpServletRequestBuilder request = multipart(HttpMethod.PUT, "/api/v1/cars/{id}", id);
-        request.param("name", "Saab")
+        request.with(csrf())
+                .param("name", "Saab")
                 .param("model", "9-5")
                 .param("feature1", "AC")
                 .param("feature2", "GPS")
@@ -88,7 +96,7 @@ class CarControllerTest {
 
     @Test
     void getUnknownCarGives404() throws Exception {
-        mockMvc.perform(get("/api/v1/cars/{id}", 999_999).with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/cars/{id}", 999_999).with(login("kalle")))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Bil med id 999999 hittades inte."));
@@ -96,42 +104,42 @@ class CarControllerTest {
 
     @Test
     void getCarGives200() throws Exception {
-        mockMvc.perform(get("/api/v1/cars/{id}", car.getId()).with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/cars/{id}", car.getId()).with(login("kalle")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Volvo"));
     }
 
     @Test
     void deleteUnknownCarGives404() throws Exception {
-        mockMvc.perform(delete("/api/v1/cars/{id}", 999_999).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(delete("/api/v1/cars/{id}", 999_999).with(csrf()).with(login("admin")))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     @Test
     void regularUserCannotDeleteCar() throws Exception {
-        mockMvc.perform(delete("/api/v1/cars/{id}", car.getId()).with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(delete("/api/v1/cars/{id}", car.getId()).with(csrf()).with(login("kalle")))
                 .andExpect(status().isForbidden());
         assertThat(carRepo.findById(car.getId())).isPresent();
     }
 
     @Test
     void updateCarGives200() throws Exception {
-        mockMvc.perform(updateCarRequest(car.getId()).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(updateCarRequest(car.getId()).with(login("admin")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Saab"));
     }
 
     @Test
     void updateUnknownCarGives404() throws Exception {
-        mockMvc.perform(updateCarRequest(999_999).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(updateCarRequest(999_999).with(login("admin")))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     @Test
     void updateCarWithInvalidPriceGives400() throws Exception {
-        mockMvc.perform(updateCarRequest(car.getId(), "dyr").with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(updateCarRequest(car.getId(), "dyr").with(login("admin")))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Ogiltigt värde för 'price': 'dyr'."));
@@ -139,9 +147,9 @@ class CarControllerTest {
 
     @Test
     void addCarWithMissingFieldGives400() throws Exception {
-        mockMvc.perform(multipart("/api/v1/cars")
+        mockMvc.perform(multipart("/api/v1/cars").with(csrf())
                         .param("name", "Saab")
-                        .with(httpBasic("admin", PASSWORD)))
+                        .with(login("admin")))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Parametern 'model' saknas."));
@@ -152,7 +160,7 @@ class CarControllerTest {
         mockMvc.perform(get("/api/v1/cars/available")
                         .param("from", "2027-01-01")
                         .param("to", "2027-01-05")
-                        .with(httpBasic("kalle", PASSWORD)))
+                        .with(login("kalle")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
     }
@@ -162,7 +170,7 @@ class CarControllerTest {
         mockMvc.perform(get("/api/v1/cars/available")
                         .param("from", "2027-01-05")
                         .param("to", "2027-01-01")
-                        .with(httpBasic("kalle", PASSWORD)))
+                        .with(login("kalle")))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Startdatum får inte ligga efter slutdatum."));
@@ -173,14 +181,14 @@ class CarControllerTest {
         mockMvc.perform(get("/api/v1/cars/available")
                         .param("from", "imorgon")
                         .param("to", "2027-01-01")
-                        .with(httpBasic("kalle", PASSWORD)))
+                        .with(login("kalle")))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     @Test
     void availableCarsWithoutParametersGives400() throws Exception {
-        mockMvc.perform(get("/api/v1/cars/available").with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/cars/available").with(login("kalle")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Parametern 'from' saknas."));
     }

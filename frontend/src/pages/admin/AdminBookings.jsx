@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import BookingTable from '../../components/BookingTable'
 import EditBookingModal from '../../components/EditBookingModal'
 import { activeOfTotal } from '../../utils/format'
+import { apiFetch } from '../../utils/api'
 
 export default function AdminBookings() {
   const [bookings, setBookings] = useState([])
@@ -11,14 +12,10 @@ export default function AdminBookings() {
   const [isEditing, setIsEditing] = useState(false)
   const [selectedBooking, setSelectedBooking] = useState(null)
 
-  const auth = localStorage.getItem('auth')
-
   // Laddar bokningar + users (återanvänds efter ändringar)
   async function loadData() {
     try {
-      const bookingsRes = await fetch('/api/v1/bookings', {
-        headers: { Authorization: 'Basic ' + auth },
-      })
+      const bookingsRes = await apiFetch('/api/v1/bookings')
 
       if (bookingsRes.ok) {
         const bookingsData = await bookingsRes.json()
@@ -27,9 +24,7 @@ export default function AdminBookings() {
         console.error('Misslyckades att hämta bokningar')
       }
 
-      const usersRes = await fetch('/api/v1/users', {
-        headers: { Authorization: 'Basic ' + auth },
-      })
+      const usersRes = await apiFetch('/api/v1/users')
 
       if (usersRes.ok) {
         const usersData = await usersRes.json()
@@ -46,20 +41,13 @@ export default function AdminBookings() {
     async function fetchData() {
       try {
         // HÄMTA BOOKINGS
-        const bookingsRes = await fetch(
-          '/api/v1/bookings',
-          {
-            headers: { Authorization: 'Basic ' + auth },
-          }
-        )
+        const bookingsRes = await apiFetch('/api/v1/bookings')
         if (bookingsRes.ok) {
           setBookings(await bookingsRes.json())
         }
 
         // HÄMTA USERS
-        const usersRes = await fetch('/api/v1/users', {
-          headers: { Authorization: 'Basic ' + auth },
-        })
+        const usersRes = await apiFetch('/api/v1/users')
         if (usersRes.ok) {
           setUsers(await usersRes.json())
         }
@@ -69,7 +57,7 @@ export default function AdminBookings() {
     }
 
     fetchData()
-  }, [auth])
+  }, [])
 
   function getUsername(userId) {
     const user = users.find(u => u.id === userId)
@@ -104,13 +92,12 @@ export default function AdminBookings() {
   }
 
   async function saveBooking(updated) {
-    const res = await fetch(
+    const res = await apiFetch(
       `/api/v1/bookings/${updated.id}`,
       {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: 'Basic ' + auth,
         },
         body: JSON.stringify(updated),
       }
@@ -128,11 +115,10 @@ export default function AdminBookings() {
   async function handleReturn(id) {
     if (!window.confirm('Markera bokningen som returnerad?')) return
 
-    const res = await fetch(
+    const res = await apiFetch(
       `/api/v1/bookings/return/${id}`,
       {
         method: 'PUT',
-        headers: { Authorization: 'Basic ' + auth },
       }
     )
 
@@ -146,9 +132,8 @@ export default function AdminBookings() {
   async function handleDelete(id) {
     if (!window.confirm('Vill du ta bort bokningen?')) return
 
-    const res = await fetch(`/api/v1/bookings/${id}`, {
+    const res = await apiFetch(`/api/v1/bookings/${id}`, {
       method: 'DELETE',
-      headers: { Authorization: 'Basic ' + auth },
     })
 
     if (res.ok) {

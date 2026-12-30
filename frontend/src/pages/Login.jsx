@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { SESSION_EXPIRED_PARAM } from '../utils/sessionGuard'
 import { Field } from '../components/Modal'
 import { KeyIcon } from '../components/Icons'
 import '../styles/Auth.css'
+import { apiFetch, SESSION_EXPIRED_PARAM } from '../utils/api'
+import { storeUser } from '../utils/session'
 
-export default function Login({ onLogin }) {
+export default function Login() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(null)
@@ -20,14 +21,11 @@ export default function Login({ onLogin }) {
     setError(null)
     setSubmitting(true)
 
-    const credentials = btoa(username + ':' + password)
-
     try {
-      const response = await fetch('/api/v1/auth/login', {
+      const response = await apiFetch('/api/v1/auth/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: 'Basic ' + credentials,
         },
         body: JSON.stringify({ username, password }),
       })
@@ -39,12 +37,8 @@ export default function Login({ onLogin }) {
 
       const userFromBackend = await response.json()
 
-      // Spara token + user-info i localStorage
-      localStorage.setItem('auth', credentials)
-      localStorage.setItem('user', JSON.stringify(userFromBackend))
-
-      // Skicka uppåt till App om du använder props
-      if (onLogin) onLogin(credentials, userFromBackend)
+      // Inloggningen ligger i en HttpOnly-cookie. Här sparas bara det som ska visas.
+      storeUser(userFromBackend)
 
       navigate('/')
     } catch {

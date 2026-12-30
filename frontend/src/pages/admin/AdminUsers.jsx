@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import AddUserModal from '../../components/AddUserModal'
 import EditUserModal from '../../components/EditUserModal'
 import UsersTable from '../../components/UsersTable'
+import { apiFetch } from '../../utils/api'
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([])
@@ -9,20 +10,14 @@ export default function AdminUsers() {
   const [isAdding, setIsAdding] = useState(false)
   const [editUser, setEditUser] = useState(null)
 
-  const auth = localStorage.getItem('auth')
-
   async function loadUsers() {
-    const res = await fetch('/api/v1/users', {
-      headers: { Authorization: 'Basic ' + auth },
-    })
+    const res = await apiFetch('/api/v1/users')
     if (res.ok) setUsers(await res.json())
   }
 
   useEffect(() => {
     async function fetchUsers() {
-      const res = await fetch('/api/v1/users', {
-        headers: { Authorization: 'Basic ' + auth },
-      })
+      const res = await apiFetch('/api/v1/users')
 
       if (res.ok) {
         const data = await res.json()
@@ -31,7 +26,7 @@ export default function AdminUsers() {
     }
 
     fetchUsers()
-  }, [auth])
+  }, [])
 
   function handleSort(column) {
     let direction = 'asc'
@@ -44,9 +39,8 @@ export default function AdminUsers() {
   async function handleDelete(id) {
     if (!confirm('Ta bort användaren?')) return
 
-    const res = await fetch(`/api/v1/users/${id}`, {
+    const res = await apiFetch(`/api/v1/users/${id}`, {
       method: 'DELETE',
-      headers: { Authorization: 'Basic ' + auth },
     })
 
     if (!res.ok) return alert('Kunde inte ta bort användaren.')

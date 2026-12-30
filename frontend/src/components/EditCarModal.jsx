@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import Modal, { Field } from './Modal'
+import { apiFetch } from '../utils/api'
 
 export default function EditCarModal({ car, onClose, onUpdated }) {
   const [form, setForm] = useState({
@@ -13,7 +14,6 @@ export default function EditCarModal({ car, onClose, onUpdated }) {
   })
 
   const [file, setFile] = useState(null)
-  const auth = localStorage.getItem('auth')
 
   // Förifyller formuläret en gång när car ändras (utan ESLint-varning)
   useEffect(() => {
@@ -53,11 +53,8 @@ export default function EditCarModal({ car, onClose, onUpdated }) {
     formData.append('price', form.price)
     formData.append('booked', car.booked)
 
-    const res = await fetch(`/api/v1/cars/${car.id}`, {
+    const res = await apiFetch(`/api/v1/cars/${car.id}`, {
       method: 'PUT',
-      headers: {
-        Authorization: 'Basic ' + auth,
-      },
       body: formData,
     })
 
@@ -71,11 +68,8 @@ export default function EditCarModal({ car, onClose, onUpdated }) {
       const imgData = new FormData()
       imgData.append('image', file)
 
-      await fetch(`/api/v1/cars/${car.id}/image`, {
+      await apiFetch(`/api/v1/cars/${car.id}/image`, {
         method: 'POST',
-        headers: {
-          Authorization: 'Basic ' + auth,
-        },
         body: imgData,
       })
     }

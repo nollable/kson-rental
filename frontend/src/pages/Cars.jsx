@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import CarTile, { CarTileSkeleton } from '../components/CarTile'
 import { CarIcon } from '../components/Icons'
 import { formatPrice } from '../utils/format'
+import { apiFetch } from '../utils/api'
+import { isLoggedIn } from '../utils/session'
 
 const SORT_OPTIONS = [
   { key: 'name', label: 'Namn' },
@@ -16,11 +18,11 @@ export default function Cars() {
   const [error, setError] = useState(false)
   const [sortKey, setSortKey] = useState('name')
 
-  const isLoggedIn = !!localStorage.getItem('auth')
+  const loggedIn = isLoggedIn()
 
   // === HÄMTA BILAR FRÅN BACKEND ===
   useEffect(() => {
-    fetch('/api/v1/cars')
+    apiFetch('/api/v1/cars')
       .then(res => {
         if (!res.ok) {
           throw new Error('Kunde inte hämta bilar')
@@ -99,7 +101,7 @@ export default function Cars() {
                     <span className="price-unit">per dag</span>
                   </div>
                   <Link
-                    to={isLoggedIn ? '/bookcar' : '/login'}
+                    to={loggedIn ? '/bookcar' : '/login'}
                     className="btn btn-primary btn-sm"
                   >
                     Boka

@@ -289,7 +289,9 @@ erDiagram
 
 ## API
 
-Alla routes ligger under `/api/v1`. Autentiseringen är HTTP Basic idag: frontenden kontrollerar inloggningen mot `/auth/login`, sparar Basic-uppgifterna i localStorage och skickar med dem i varje anrop.
+Alla routes ligger under `/api/v1`. Inloggningen är en session: `/auth/login` kontrollerar lösenordet och webbläsaren får ett sessions-id i en cookie som JavaScript inte kommer åt (`HttpOnly`, `Secure`, `SameSite=Lax`). Lösenordet sparas aldrig i webbläsaren.
+
+Anrop som ändrar något (POST, PUT, DELETE) kräver också CSRF-skydd: värdet i cookien `XSRF-TOKEN` skickas tillbaka i headern `X-XSRF-TOKEN`. I frontenden sköts det av `apiFetch` i `src/utils/api.js`. Sessionerna ligger i backendens minne, så alla loggas ut när den startas om.
 
 ### Fel
 
@@ -304,7 +306,7 @@ Fel från controllers och services returneras som [ProblemDetail](https://www.rf
 |---|---|
 | 400 | Valideringsfel, felaktig JSON, ogiltiga eller saknade parametrar. Valideringsfel har också `errors: [{ "field", "message" }]` |
 | 401 | Ingen eller felaktig inloggning |
-| 403 | Inloggad men saknar behörighet |
+| 403 | Inloggad men saknar behörighet, eller saknad CSRF-token |
 | 404 | Resursen (id:t) finns inte |
 | 409 | Användarnamnet eller e-postadressen används redan |
 | 500 | Oväntat fel. Svaret innehåller inga interna detaljer, stacktracen finns i backendens logg |
@@ -354,6 +356,9 @@ Lösenord, även hashar, finns aldrig med i något svar.
 | Metod | Route | Behörighet | Beskrivning |
 |---|---|---|---|
 | POST | `/auth/login` | Öppen | Tar `username` och `password`. Svarar med `id`, `username` och `isAdmin`. 401 vid fel uppgifter, 400 om ett fält saknas |
+| POST | `/auth/logout` | Öppen | Avslutar sessionen. 204 |
+| GET | `/auth/me` | Inloggad | Den inloggade användaren, samma format som `/auth/login` |
+| GET | `/auth/csrf` | Öppen | Tomt svar som sätter cookien `XSRF-TOKEN` |
 
 <p align="right"><a href="#readme-top">Till toppen ↑</a></p>
 
@@ -365,7 +370,7 @@ Backenden är ett Spring Boot-projekt uppdelat i lager. Varje lager har ett eget
 
 ```mermaid
 flowchart TD
-    client[Klient<br/>React via nginx] -->|HTTP Basic| sec[SecurityFilterChain<br/>inloggning och roller]
+    client[Klient<br/>React via nginx] -->|Sessionscookie| sec[SecurityFilterChain<br/>inloggning och roller]
     sec --> ctrl[controllers<br/>BookingController, CarController,<br/>UserController, LoginController]
     ctrl --> svc[services<br/>BookingService, CarService, UserService]
     svc --> repo[dao<br/>BookingRepo, CarRepo, UserRepo]
@@ -419,7 +424,7 @@ sequenceDiagram
     participant DB as MySQL
     end
 
-    K->>S: GET /api/v1/bookings/7 (Basic auth)
+    K->>S: GET /api/v1/bookings/7 (sessionscookie)
     Note over S: Inloggningen kontrolleras.<br/>Saknas den eller är fel blir det 401 här.
     S->>C: getBookingById(7, currentUser, authentication)
     C->>Sv: getBookingForCaller(7, callerId, isAdmin)
@@ -542,7 +547,8 @@ Backenden kommer från utbildningen och hade en del brister. Jag rättar upp den
 - **Fas 1: säkerhetshål och DTO:er.** Klar. Registrering kan inte ge admin, inga lösenord i svar, DTO:er i stället för entiteter, CORS bara i dev och egen databasanvändare.
 - **Fas 2: felhantering och validering.** Klar. Global felhantering med `ProblemDetail` och validering av indata.
 - **Fas 3: bokningslogik.** Dubbelbokning, `booked`-flaggan på bilen och returflödet.
-- **Därefter:** byte från Basic auth till JWT, Flyway för databasmigreringar, Actuator och fler tester.
+- **Inloggning.** Klar. Sessionscookie och CSRF-skydd i stället för Basic auth.
+- **Därefter:** Flyway för databasmigreringar, Actuator och fler tester.
 
 När backenden är klar är nästa steg att flytta stacken till k3s.
 
