@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -62,7 +63,7 @@ class LoginControllerTest {
 
     @Test
     void correctCredentialsGiveIdAndAdminFlag() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/login")
+        mockMvc.perform(post("/api/v1/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(loginJson("admin", PASSWORD)))
                 .andExpect(status().isOk())
@@ -74,7 +75,7 @@ class LoginControllerTest {
 
     @Test
     void regularUserIsNotAdmin() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/login")
+        mockMvc.perform(post("/api/v1/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(loginJson("kalle", PASSWORD)))
                 .andExpect(status().isOk())
@@ -83,7 +84,7 @@ class LoginControllerTest {
 
     @Test
     void wrongPasswordGives401() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/login")
+        mockMvc.perform(post("/api/v1/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(loginJson("kalle", "fel-losen")))
                 .andExpect(status().isUnauthorized())
@@ -93,7 +94,7 @@ class LoginControllerTest {
 
     @Test
     void unknownUserGivesSame401AsWrongPassword() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/login")
+        mockMvc.perform(post("/api/v1/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(loginJson("finnsinte", PASSWORD)))
                 .andExpect(status().isUnauthorized())
@@ -102,7 +103,7 @@ class LoginControllerTest {
 
     @Test
     void missingPasswordGives400() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/login")
+        mockMvc.perform(post("/api/v1/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\": \"kalle\"}"))
                 .andExpect(status().isBadRequest())

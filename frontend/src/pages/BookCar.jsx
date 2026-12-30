@@ -9,6 +9,8 @@ import { CalendarPlusIcon, CarIcon } from '../components/Icons'
 import { pluralDays } from '../utils/format'
 import '../styles/CarCard.css'
 import '../styles/BookCar.css'
+import { apiFetch } from '../utils/api'
+import { getStoredUser } from '../utils/session'
 
 // Svenska månadsnamn och måndag som första veckodag i kalendern
 registerLocale('sv', sv)
@@ -19,8 +21,7 @@ export default function BookCar() {
   const [searching, setSearching] = useState(false)
   const [startDate, endDate] = dateRange
 
-  const auth = localStorage.getItem('auth')
-  const user = JSON.parse(localStorage.getItem('user'))
+  const user = getStoredUser()
 
   // Hämta lediga bilar från BACKEND när två datum valts
   async function fetchAvailableCars(start, end) {
@@ -30,13 +31,8 @@ export default function BookCar() {
 
     setSearching(true)
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/cars/available?from=${from}&to=${to}`,
-        {
-          headers: {
-            Authorization: 'Basic ' + auth,
-          },
-        }
       )
 
       if (!response.ok) {
@@ -164,7 +160,6 @@ export default function BookCar() {
                       startDate={startDate}
                       endDate={endDate}
                       user={user}
-                      auth={auth}
                     />
                   ))}
                 </div>

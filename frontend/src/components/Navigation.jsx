@@ -10,6 +10,7 @@ import {
   UsersIcon,
   GaugeIcon,
 } from './Icons'
+import { getStoredUser } from '../utils/session'
 
 const PUBLIC_LINKS = [
   { to: '/', label: 'Hem', icon: HomeIcon, end: true },
@@ -57,12 +58,9 @@ function NavGroup({ title, links, collapsed }) {
 }
 
 export default function Navigation({ collapsed = false }) {
-  const auth = localStorage.getItem('auth')
-  const user = localStorage.getItem('user')
-    ? JSON.parse(localStorage.getItem('user'))
-    : null
+  const user = getStoredUser()
 
-  const isLoggedIn = !!auth
+  const isLoggedIn = user !== null
   const isAdmin = user?.isAdmin === true
 
   const { pathname } = useLocation()

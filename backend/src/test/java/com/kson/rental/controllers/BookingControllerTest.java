@@ -15,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -22,7 +23,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -64,6 +66,11 @@ class BookingControllerTest {
     private User other;
     private Car car;
 
+    /** Kör anropet som den användaren, med den riktiga User-entiteten som principal. */
+    private RequestPostProcessor login(String username) {
+        return user(userRepo.findByUsername(username).orElseThrow());
+    }
+
     @BeforeEach
     void setUp() {
         bookingRepo.deleteAll();
@@ -87,8 +94,8 @@ class BookingControllerTest {
                 {"carId": %d, "userId": %d, "fromDate": "%s", "toDate": "%s"}
                 """.formatted(car.getId(), other.getId(), FROM, TO);
 
-        mockMvc.perform(post("/api/v1/bookings")
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(post("/api/v1/bookings").with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isCreated())
@@ -107,8 +114,8 @@ class BookingControllerTest {
 
     @Test
     void createBookingForUnknownCarGives404() throws Exception {
-        mockMvc.perform(post("/api/v1/bookings")
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(post("/api/v1/bookings").with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"carId": 999999, "fromDate": "%s", "toDate": "%s"}
@@ -118,7 +125,7 @@ class BookingControllerTest {
 
     @Test
     void createBookingRequiresLogin() throws Exception {
-        mockMvc.perform(post("/api/v1/bookings")
+        mockMvc.perform(post("/api/v1/bookings").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"carId": %d, "fromDate": "%s", "toDate": "%s"}
@@ -133,7 +140,7 @@ class BookingControllerTest {
         bookingRepo.save(new Booking(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 3),
                 other.getId(), car.getId(), true));
 
-        mockMvc.perform(get("/api/v1/bookings/me").with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/bookings/me").with(login("kalle")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].userId").value(kalle.getId()))
@@ -147,7 +154,7 @@ class BookingControllerTest {
         bookingRepo.save(new Booking(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 3),
                 kalle.getId(), car.getId(), true));
 
-        mockMvc.perform(get("/api/v1/bookings").with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(get("/api/v1/bookings").with(login("admin")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].userId").value(kalle.getId()));
@@ -158,7 +165,7 @@ class BookingControllerTest {
         Booking booking = bookingRepo.save(new Booking(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 3),
                 other.getId(), car.getId(), true));
 
-        mockMvc.perform(get("/api/v1/bookings/{id}", booking.getId()).with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/bookings/{id}", booking.getId()).with(login("kalle")))
                 .andExpect(status().isForbidden());
     }
 
@@ -173,8 +180,8 @@ class BookingControllerTest {
                  "userId": %d, "carId": %d, "active": false}
                 """.formatted(booking.getId(), other.getId(), car.getId());
 
-        mockMvc.perform(put("/api/v1/bookings/{id}", booking.getId())
-                        .with(httpBasic("admin", PASSWORD))
+        mockMvc.perform(put("/api/v1/bookings/{id}", booking.getId()).with(csrf())
+                        .with(login("admin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isOk())
@@ -190,8 +197,8 @@ class BookingControllerTest {
         Booking booking = bookingRepo.save(new Booking(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 3),
                 kalle.getId(), car.getId(), true));
 
-        mockMvc.perform(put("/api/v1/bookings/{id}", booking.getId())
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(put("/api/v1/bookings/{id}", booking.getId()).with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"active\": false}"))
                 .andExpect(status().isForbidden());
@@ -199,8 +206,8 @@ class BookingControllerTest {
 
     @Test
     void updateUnknownBookingGives404() throws Exception {
-        mockMvc.perform(put("/api/v1/bookings/{id}", 999_999)
-                        .with(httpBasic("admin", PASSWORD))
+        mockMvc.perform(put("/api/v1/bookings/{id}", 999_999).with(csrf())
+                        .with(login("admin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"active\": true}"))
                 .andExpect(status().isNotFound());
@@ -224,21 +231,21 @@ class BookingControllerTest {
 
     @Test
     void getMyBookingsWithoutBookingsGivesEmptyList() throws Exception {
-        mockMvc.perform(get("/api/v1/bookings/me").with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/bookings/me").with(login("kalle")))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
     }
 
     @Test
     void adminGetsEmptyListForUserWithoutBookings() throws Exception {
-        mockMvc.perform(get("/api/v1/bookings/user/{id}", kalle.getId()).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(get("/api/v1/bookings/user/{id}", kalle.getId()).with(login("admin")))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
     }
 
     @Test
     void adminGetsBookingsForUnknownUserGives404() throws Exception {
-        mockMvc.perform(get("/api/v1/bookings/user/{id}", 999_999).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(get("/api/v1/bookings/user/{id}", 999_999).with(login("admin")))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404))
@@ -247,7 +254,7 @@ class BookingControllerTest {
 
     @Test
     void unknownBookingGives404ForRegularUser() throws Exception {
-        mockMvc.perform(get("/api/v1/bookings/{id}", 999_999).with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/bookings/{id}", 999_999).with(login("kalle")))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Bokning med id 999999 hittades inte."));
@@ -257,7 +264,7 @@ class BookingControllerTest {
     void forbiddenBookingDoesNotLeakContent() throws Exception {
         Booking booking = saveBookingFor(other);
 
-        mockMvc.perform(get("/api/v1/bookings/{id}", booking.getId()).with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/bookings/{id}", booking.getId()).with(login("kalle")))
                 .andExpect(status().isForbidden())
                 .andExpect(content().string(not(containsString("fromDate"))))
                 .andExpect(content().string(not(containsString("userId"))));
@@ -267,7 +274,7 @@ class BookingControllerTest {
     void ownerCanReadOwnBooking() throws Exception {
         Booking booking = saveBookingFor(kalle);
 
-        mockMvc.perform(get("/api/v1/bookings/{id}", booking.getId()).with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/bookings/{id}", booking.getId()).with(login("kalle")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(booking.getId()))
                 .andExpect(jsonPath("$.userId").value(kalle.getId()));
@@ -277,7 +284,7 @@ class BookingControllerTest {
     void adminCanReadAnyBooking() throws Exception {
         Booking booking = saveBookingFor(kalle);
 
-        mockMvc.perform(get("/api/v1/bookings/{id}", booking.getId()).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(get("/api/v1/bookings/{id}", booking.getId()).with(login("admin")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(booking.getId()));
     }
@@ -292,7 +299,7 @@ class BookingControllerTest {
 
     @Test
     void returnUnknownBookingGives404() throws Exception {
-        mockMvc.perform(put("/api/v1/bookings/return/{id}", 999_999).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(put("/api/v1/bookings/return/{id}", 999_999).with(csrf()).with(login("admin")))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
@@ -301,14 +308,14 @@ class BookingControllerTest {
     void returnBookingMakesItInactive() throws Exception {
         Booking booking = saveBookingFor(kalle);
 
-        mockMvc.perform(put("/api/v1/bookings/return/{id}", booking.getId()).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(put("/api/v1/bookings/return/{id}", booking.getId()).with(csrf()).with(login("admin")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(false));
     }
 
     @Test
     void deleteUnknownBookingGives404() throws Exception {
-        mockMvc.perform(delete("/api/v1/bookings/{id}", 999_999).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(delete("/api/v1/bookings/{id}", 999_999).with(csrf()).with(login("admin")))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
@@ -317,15 +324,15 @@ class BookingControllerTest {
     void deleteBookingGives204() throws Exception {
         Booking booking = saveBookingFor(kalle);
 
-        mockMvc.perform(delete("/api/v1/bookings/{id}", booking.getId()).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(delete("/api/v1/bookings/{id}", booking.getId()).with(csrf()).with(login("admin")))
                 .andExpect(status().isNoContent());
         assertThat(bookingRepo.findById(booking.getId())).isEmpty();
     }
 
     @Test
     void createBookingWithMissingFieldsGives400WithFieldErrors() throws Exception {
-        mockMvc.perform(post("/api/v1/bookings")
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(post("/api/v1/bookings").with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(bookingJson(null, null, null)))
                 .andExpect(status().isBadRequest())
@@ -342,8 +349,8 @@ class BookingControllerTest {
     void createBookingInThePastGives400() throws Exception {
         LocalDate yesterday = LocalDate.now().minusDays(1);
 
-        mockMvc.perform(post("/api/v1/bookings")
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(post("/api/v1/bookings").with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(bookingJson(car.getId(), yesterday, TO)))
                 .andExpect(status().isBadRequest())
@@ -355,8 +362,8 @@ class BookingControllerTest {
     void createBookingStartingTodayIsAllowed() throws Exception {
         LocalDate today = LocalDate.now();
 
-        mockMvc.perform(post("/api/v1/bookings")
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(post("/api/v1/bookings").with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(bookingJson(car.getId(), today, today)))
                 .andExpect(status().isCreated());
@@ -364,8 +371,8 @@ class BookingControllerTest {
 
     @Test
     void createBookingWithFromAfterToGives400() throws Exception {
-        mockMvc.perform(post("/api/v1/bookings")
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(post("/api/v1/bookings").with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(bookingJson(car.getId(), TO, FROM)))
                 .andExpect(status().isBadRequest())
@@ -375,8 +382,8 @@ class BookingControllerTest {
 
     @Test
     void createBookingWithMalformedJsonGives400() throws Exception {
-        mockMvc.perform(post("/api/v1/bookings")
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(post("/api/v1/bookings").with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"carId\": "))
                 .andExpect(status().isBadRequest())
@@ -386,8 +393,8 @@ class BookingControllerTest {
 
     @Test
     void createBookingWithInvalidDateGives400() throws Exception {
-        mockMvc.perform(post("/api/v1/bookings")
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(post("/api/v1/bookings").with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(bookingJson(car.getId(), "2026-13-45", TO)))
                 .andExpect(status().isBadRequest())
@@ -396,8 +403,8 @@ class BookingControllerTest {
 
     @Test
     void adminCannotCreateBooking() throws Exception {
-        mockMvc.perform(post("/api/v1/bookings")
-                        .with(httpBasic("admin", PASSWORD))
+        mockMvc.perform(post("/api/v1/bookings").with(csrf())
+                        .with(login("admin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(bookingJson(car.getId(), FROM, TO)))
                 .andExpect(status().isForbidden());

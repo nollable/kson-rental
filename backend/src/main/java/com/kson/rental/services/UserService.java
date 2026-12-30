@@ -12,7 +12,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -40,16 +39,6 @@ public class UserService {
      */
     public List<User> users() {
         return userRepo.findAll();
-    }
-
-    /**
-     * Hämtar den aktuella användaren baserat på användarnamn.
-     *
-     * @param username användarnamnet som ska sökas.
-     * @return Optional med användaren, tom om den inte finns.
-     */
-    public Optional<User> findCurrentUser(String username) {
-        return userRepo.findByUsername(username);
     }
 
     /**

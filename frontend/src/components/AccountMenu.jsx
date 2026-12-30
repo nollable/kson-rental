@@ -7,27 +7,20 @@ import {
   LogoutIcon,
   UserIcon,
 } from './Icons'
+import { logout } from '../utils/api'
+import { getStoredUser } from '../utils/session'
 import '../styles/AccountMenu.css'
-
-function logout() {
-  localStorage.removeItem('auth')
-  localStorage.removeItem('user')
-  window.location.href = '/'
-}
 
 // Inloggning/konto uppe till höger i headern.
 // useLocation gör att komponenten ritas om vid sidbyte, så att den
-// märker när någon precis loggat in (inloggningen ligger i localStorage).
+// märker när någon precis loggat in (användaren ligger i localStorage).
 export default function AccountMenu() {
   useLocation()
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   const close = () => setOpen(false)
 
-  const auth = localStorage.getItem('auth')
-  const user = localStorage.getItem('user')
-    ? JSON.parse(localStorage.getItem('user'))
-    : null
+  const user = getStoredUser()
 
   // Stäng vid klick utanför eller Escape
   useEffect(() => {
@@ -46,7 +39,7 @@ export default function AccountMenu() {
     }
   }, [open])
 
-  if (!auth) {
+  if (!user) {
     return (
       <div className="account-actions">
         <Link to="/login" className="btn btn-ghost btn-sm">

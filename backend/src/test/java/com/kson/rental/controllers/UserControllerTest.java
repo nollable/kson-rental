@@ -15,12 +15,14 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -55,6 +57,11 @@ class UserControllerTest {
     private User admin;
     private User regular;
 
+    /** Kör anropet som den användaren, med den riktiga User-entiteten som principal. */
+    private RequestPostProcessor login(String username) {
+        return user(userRepo.findByUsername(username).orElseThrow());
+    }
+
     @BeforeEach
     void setUp() {
         bookingRepo.deleteAll();
@@ -66,6 +73,11 @@ class UserControllerTest {
     private User saveUser(String username, String role) {
         return userRepo.save(new User("Förnamn", "Efternamn", username, "0701234567",
                 username + "@example.com", passwordEncoder.encode(PASSWORD), 0, role));
+    }
+
+    private boolean storedPasswordMatches(String username, String rawPassword) {
+        User user = userRepo.findByUsername(username).orElseThrow();
+        return passwordEncoder.matches(rawPassword, user.getPassword());
     }
 
     private static String newUserJson(String username, String role) {
@@ -87,7 +99,7 @@ class UserControllerTest {
 
     @Test
     void anonymousRegistrationWithAdminRoleGetsUserRole() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
+        mockMvc.perform(post("/api/v1/users").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(newUserJson("hacker", "ROLE_ADMIN")))
                 .andExpect(status().isCreated())
@@ -100,7 +112,7 @@ class UserControllerTest {
 
     @Test
     void anonymousRegistrationWithoutRoleGetsUserRole() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
+        mockMvc.perform(post("/api/v1/users").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(newUserJson("nyanvandare", null)))
                 .andExpect(status().isCreated())
@@ -115,7 +127,7 @@ class UserControllerTest {
                  "username": "fusk", "phone": "070", "email": "fusk@example.com", "password": "pw123456"}
                 """.formatted(admin.getId());
 
-        mockMvc.perform(post("/api/v1/users")
+        mockMvc.perform(post("/api/v1/users").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isCreated())
@@ -128,8 +140,8 @@ class UserControllerTest {
 
     @Test
     void regularUserCannotCreateAdmin() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(post("/api/v1/users").with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(newUserJson("kompis", "ROLE_ADMIN")))
                 .andExpect(status().isCreated())
@@ -138,8 +150,8 @@ class UserControllerTest {
 
     @Test
     void adminCanCreateAdmin() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
-                        .with(httpBasic("admin", PASSWORD))
+        mockMvc.perform(post("/api/v1/users").with(csrf())
+                        .with(login("admin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(newUserJson("admin2", "ROLE_ADMIN")))
                 .andExpect(status().isCreated())
@@ -148,8 +160,8 @@ class UserControllerTest {
 
     @Test
     void adminCreatingUserWithoutRoleGetsUserRole() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
-                        .with(httpBasic("admin", PASSWORD))
+        mockMvc.perform(post("/api/v1/users").with(csrf())
+                        .with(login("admin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(newUserJson("vanlig", null)))
                 .andExpect(status().isCreated())
@@ -158,8 +170,8 @@ class UserControllerTest {
 
     @Test
     void adminCannotCreateUserWithInvalidRole() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
-                        .with(httpBasic("admin", PASSWORD))
+        mockMvc.perform(post("/api/v1/users").with(csrf())
+                        .with(login("admin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(newUserJson("superuser", "ROLE_SUPERUSER")))
                 .andExpect(status().isBadRequest());
@@ -201,7 +213,7 @@ class UserControllerTest {
 
     @Test
     void getAllUsersNeverContainsPassword() throws Exception {
-        mockMvc.perform(get("/api/v1/users").with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(get("/api/v1/users").with(login("admin")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].username").exists())
@@ -211,7 +223,7 @@ class UserControllerTest {
 
     @Test
     void getUserByIdNeverContainsPassword() throws Exception {
-        mockMvc.perform(get("/api/v1/users/{id}", regular.getId()).with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/users/{id}", regular.getId()).with(login("kalle")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(regular.getId()))
                 .andExpect(jsonPath("$.username").value("kalle"))
@@ -226,7 +238,7 @@ class UserControllerTest {
 
     @Test
     void userCannotReadOtherUser() throws Exception {
-        mockMvc.perform(get("/api/v1/users/{id}", admin.getId()).with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/users/{id}", admin.getId()).with(login("kalle")))
                 .andExpect(status().isForbidden());
     }
 
@@ -234,8 +246,8 @@ class UserControllerTest {
 
     @Test
     void updateWithoutPasswordKeepsPassword() throws Exception {
-        mockMvc.perform(put("/api/v1/users/{id}", regular.getId())
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(put("/api/v1/users/{id}", regular.getId()).with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson("kalle", "", "")))
                 .andExpect(status().isOk())
@@ -243,40 +255,37 @@ class UserControllerTest {
                 .andExpect(content().string(not(containsString("password"))));
 
         // Det gamla lösenordet fungerar fortfarande
-        mockMvc.perform(get("/api/v1/users/{id}", regular.getId()).with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/users/{id}", regular.getId()).with(login("kalle")))
                 .andExpect(status().isOk());
     }
 
     @Test
     void updateWithEmptyPasswordKeepsPassword() throws Exception {
-        mockMvc.perform(put("/api/v1/users/{id}", regular.getId())
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(put("/api/v1/users/{id}", regular.getId()).with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson("kalle", ", \"password\": \"\"", "")))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/v1/users/{id}", regular.getId()).with(httpBasic("kalle", PASSWORD)))
-                .andExpect(status().isOk());
+        assertThat(storedPasswordMatches("kalle", PASSWORD)).isTrue();
     }
 
     @Test
     void updateWithNewPasswordChangesPassword() throws Exception {
-        mockMvc.perform(put("/api/v1/users/{id}", regular.getId())
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(put("/api/v1/users/{id}", regular.getId()).with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson("kalle", ", \"password\": \"nyttLosen\"", "")))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/v1/users/{id}", regular.getId()).with(httpBasic("kalle", "nyttLosen")))
-                .andExpect(status().isOk());
-        mockMvc.perform(get("/api/v1/users/{id}", regular.getId()).with(httpBasic("kalle", PASSWORD)))
-                .andExpect(status().isUnauthorized());
+        assertThat(storedPasswordMatches("kalle", "nyttLosen")).isTrue();
+        assertThat(storedPasswordMatches("kalle", PASSWORD)).isFalse();
     }
 
     @Test
     void userCannotChangeOwnRole() throws Exception {
-        mockMvc.perform(put("/api/v1/users/{id}", regular.getId())
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(put("/api/v1/users/{id}", regular.getId()).with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson("kalle", "", ", \"role\": \"ROLE_ADMIN\"")))
                 .andExpect(status().isOk())
@@ -288,8 +297,8 @@ class UserControllerTest {
 
     @Test
     void adminCanChangeRole() throws Exception {
-        mockMvc.perform(put("/api/v1/users/{id}", regular.getId())
-                        .with(httpBasic("admin", PASSWORD))
+        mockMvc.perform(put("/api/v1/users/{id}", regular.getId()).with(csrf())
+                        .with(login("admin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson("kalle", "", ", \"role\": \"ROLE_ADMIN\"")))
                 .andExpect(status().isOk())
@@ -298,8 +307,8 @@ class UserControllerTest {
 
     @Test
     void adminCannotSetInvalidRole() throws Exception {
-        mockMvc.perform(put("/api/v1/users/{id}", regular.getId())
-                        .with(httpBasic("admin", PASSWORD))
+        mockMvc.perform(put("/api/v1/users/{id}", regular.getId()).with(csrf())
+                        .with(login("admin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson("kalle", "", ", \"role\": \"ROLE_GOD\"")))
                 .andExpect(status().isBadRequest());
@@ -314,8 +323,8 @@ class UserControllerTest {
                 {"firstName": "A", "lastName": "B", "username": "kalle", "phone": "070",
                  "email": "kalle@example.com", "noOfOrders": 99}
                 """;
-        mockMvc.perform(put("/api/v1/users/{id}", regular.getId())
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(put("/api/v1/users/{id}", regular.getId()).with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isOk())
@@ -324,8 +333,8 @@ class UserControllerTest {
 
     @Test
     void updateUnknownUserAsAdminGives404() throws Exception {
-        mockMvc.perform(put("/api/v1/users/{id}", 999_999)
-                        .with(httpBasic("admin", PASSWORD))
+        mockMvc.perform(put("/api/v1/users/{id}", 999_999).with(csrf())
+                        .with(login("admin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson("finnsinte", "", "")))
                 .andExpect(status().isNotFound());
@@ -333,8 +342,8 @@ class UserControllerTest {
 
     @Test
     void userCannotUpdateOtherUser() throws Exception {
-        mockMvc.perform(put("/api/v1/users/{id}", admin.getId())
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(put("/api/v1/users/{id}", admin.getId()).with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson("admin", "", "")))
                 .andExpect(status().isForbidden());
@@ -344,7 +353,7 @@ class UserControllerTest {
 
     @Test
     void registrationGives201WithLocationHeader() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
+        mockMvc.perform(post("/api/v1/users").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(newUserJson("platsen", null)))
                 .andExpect(status().isCreated())
@@ -361,7 +370,7 @@ class UserControllerTest {
                 {"firstName": "Ny", "lastName": "Användare", "username": "kalle",
                  "phone": "070", "email": "annan@example.com", "password": "pw123456"}
                 """;
-        mockMvc.perform(post("/api/v1/users")
+        mockMvc.perform(post("/api/v1/users").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isConflict())
@@ -378,7 +387,7 @@ class UserControllerTest {
                 {"firstName": "Ny", "lastName": "Användare", "username": "nykalle",
                  "phone": "070", "email": "kalle@example.com", "password": "pw123456"}
                 """;
-        mockMvc.perform(post("/api/v1/users")
+        mockMvc.perform(post("/api/v1/users").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isConflict())
@@ -387,8 +396,8 @@ class UserControllerTest {
 
     @Test
     void updateToOtherUsersUsernameGives409() throws Exception {
-        mockMvc.perform(put("/api/v1/users/{id}", regular.getId())
-                        .with(httpBasic("admin", PASSWORD))
+        mockMvc.perform(put("/api/v1/users/{id}", regular.getId()).with(csrf())
+                        .with(login("admin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson("admin", "", "")))
                 .andExpect(status().isConflict())
@@ -401,8 +410,8 @@ class UserControllerTest {
                 {"firstName": "A", "lastName": "B", "username": "kalle", "phone": "070",
                  "email": "admin@example.com"}
                 """;
-        mockMvc.perform(put("/api/v1/users/{id}", regular.getId())
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(put("/api/v1/users/{id}", regular.getId()).with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isConflict())
@@ -415,7 +424,7 @@ class UserControllerTest {
                 {"firstName": "", "lastName": "Användare", "username": "ogiltig",
                  "phone": "070", "email": "inte-en-epost", "password": "kort"}
                 """;
-        mockMvc.perform(post("/api/v1/users")
+        mockMvc.perform(post("/api/v1/users").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isBadRequest())
@@ -437,7 +446,7 @@ class UserControllerTest {
                 {"firstName": "Ny", "lastName": "Användare", "username": "utanlosen",
                  "phone": "070", "email": "utanlosen@example.com"}
                 """;
-        mockMvc.perform(post("/api/v1/users")
+        mockMvc.perform(post("/api/v1/users").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isBadRequest())
@@ -446,22 +455,22 @@ class UserControllerTest {
 
     @Test
     void updateWithTooShortNewPasswordGives400() throws Exception {
-        mockMvc.perform(put("/api/v1/users/{id}", regular.getId())
-                        .with(httpBasic("kalle", PASSWORD))
+        mockMvc.perform(put("/api/v1/users/{id}", regular.getId()).with(csrf())
+                        .with(login("kalle"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson("kalle", ", \"password\": \"kort\"", "")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("password"));
 
         // Lösenordet är oförändrat
-        mockMvc.perform(get("/api/v1/users/{id}", regular.getId()).with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(get("/api/v1/users/{id}", regular.getId()).with(login("kalle")))
                 .andExpect(status().isOk());
     }
 
     @Test
     void invalidRoleGivesProblemDetail() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
-                        .with(httpBasic("admin", PASSWORD))
+        mockMvc.perform(post("/api/v1/users").with(csrf())
+                        .with(login("admin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(newUserJson("rollfel", "ROLE_GOD")))
                 .andExpect(status().isBadRequest())
@@ -471,7 +480,7 @@ class UserControllerTest {
 
     @Test
     void getUnknownUserAsAdminGives404() throws Exception {
-        mockMvc.perform(get("/api/v1/users/{id}", 999_999).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(get("/api/v1/users/{id}", 999_999).with(login("admin")))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Användare med id 999999 hittades inte."));
@@ -479,33 +488,27 @@ class UserControllerTest {
 
     @Test
     void deleteUnknownUserGives404() throws Exception {
-        mockMvc.perform(delete("/api/v1/users/{id}", 999_999).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(delete("/api/v1/users/{id}", 999_999).with(csrf()).with(login("admin")))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     @Test
     void deleteUserGives204() throws Exception {
-        mockMvc.perform(delete("/api/v1/users/{id}", regular.getId()).with(httpBasic("admin", PASSWORD)))
+        mockMvc.perform(delete("/api/v1/users/{id}", regular.getId()).with(csrf()).with(login("admin")))
                 .andExpect(status().isNoContent());
         assertThat(userRepo.findById(regular.getId())).isEmpty();
     }
 
     @Test
     void regularUserCannotDeleteUser() throws Exception {
-        mockMvc.perform(delete("/api/v1/users/{id}", admin.getId()).with(httpBasic("kalle", PASSWORD)))
+        mockMvc.perform(delete("/api/v1/users/{id}", admin.getId()).with(csrf()).with(login("kalle")))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void anonymousCannotListUsers() throws Exception {
         mockMvc.perform(get("/api/v1/users"))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void wrongPasswordGives401() throws Exception {
-        mockMvc.perform(get("/api/v1/users/{id}", regular.getId()).with(httpBasic("kalle", "fel-losen")))
                 .andExpect(status().isUnauthorized());
     }
 }

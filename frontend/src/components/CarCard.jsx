@@ -2,6 +2,7 @@ import { format } from 'date-fns'
 import { getErrorMessage } from '../utils/apiError'
 import { formatPrice, pluralDays } from '../utils/format'
 import CarTile from './CarTile'
+import { apiFetch } from '../utils/api'
 
 export default function CarCard({
   car,
@@ -10,10 +11,9 @@ export default function CarCard({
   startDate,
   endDate,
   user,
-  auth,
 }) {
   async function handleBook() {
-    if (!user || !auth) {
+    if (!user) {
       alert('Du måste vara inloggad')
       return
     }
@@ -27,11 +27,10 @@ export default function CarCard({
       toDate: format(endDate, 'yyyy-MM-dd'),
     }
 
-    const res = await fetch('/api/v1/bookings', {
+    const res = await apiFetch('/api/v1/bookings', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Basic ' + auth,
       },
       body: JSON.stringify(bookingRequest),
     })

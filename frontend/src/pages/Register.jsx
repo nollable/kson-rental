@@ -4,6 +4,7 @@ import { getErrorMessage } from '../utils/apiError'
 import { Field } from '../components/Modal'
 import { UserIcon } from '../components/Icons'
 import '../styles/Auth.css'
+import { apiFetch } from '../utils/api'
 
 export default function Register() {
   const navigate = useNavigate()
@@ -25,7 +26,7 @@ export default function Register() {
   async function handleSubmit(e) {
     e.preventDefault()
 
-    const res = await fetch('/api/v1/users', {
+    const res = await apiFetch('/api/v1/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form),
