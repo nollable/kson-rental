@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import AddCarModal from '../../components/AddCarModal'
 import EditCarModal from '../../components/EditCarModal'
 import CarsTable from '../../components/CarsTable'
+import { apiFetch } from '../../utils/api'
 
 export default function AdminCars() {
   const [cars, setCars] = useState([])
@@ -10,13 +11,9 @@ export default function AdminCars() {
   const [editCar, setEditCar] = useState(null)
   const [sortConfig, setSortConfig] = useState({ key: 'id', direction: 'asc' })
 
-  const auth = localStorage.getItem('auth')
-
   async function loadCars() {
     try {
-      const res = await fetch('/api/v1/cars', {
-        headers: { Authorization: 'Basic ' + auth },
-      })
+      const res = await apiFetch('/api/v1/cars')
       if (!res.ok) return
 
       const data = await res.json()
@@ -32,9 +29,7 @@ export default function AdminCars() {
     async function fetchCars() {
       try {
         setLoading(true)
-        const res = await fetch('/api/v1/cars', {
-          headers: { Authorization: 'Basic ' + auth },
-        })
+        const res = await apiFetch('/api/v1/cars')
         if (!res.ok) {
           console.error('Kunde inte hämta bilar:', res.status)
           return
@@ -49,7 +44,7 @@ export default function AdminCars() {
     }
 
     fetchCars()
-  }, [auth])
+  }, [])
 
   function handleSort(column) {
     let direction = 'asc'
@@ -73,9 +68,8 @@ export default function AdminCars() {
   async function handleDelete(id) {
     if (!confirm('Ta bort denna bil?')) return
 
-    const res = await fetch(`/api/v1/cars/${id}`, {
+    const res = await apiFetch(`/api/v1/cars/${id}`, {
       method: 'DELETE',
-      headers: { Authorization: 'Basic ' + auth },
     })
 
     if (!res.ok) return alert('Kan inte ta bort bilen.')

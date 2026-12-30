@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Modal, { Field } from './Modal'
+import { apiFetch } from '../utils/api'
 
 export default function AddCarModal({ onClose, onAdded }) {
   const [form, setForm] = useState({
@@ -12,8 +13,6 @@ export default function AddCarModal({ onClose, onAdded }) {
     price: '',
   })
   const [file, setFile] = useState(null)
-
-  const auth = localStorage.getItem('auth')
 
   function handleChange(e) {
     const { name, value } = e.target
@@ -38,11 +37,8 @@ export default function AddCarModal({ onClose, onAdded }) {
       formData.append('image', file)
     }
 
-    const res = await fetch('/api/v1/cars', {
+    const res = await apiFetch('/api/v1/cars', {
       method: 'POST',
-      headers: {
-        Authorization: 'Basic ' + auth, // INGEN Content-Type här
-      },
       body: formData,
     })
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { getErrorMessage } from '../utils/apiError'
 import Modal, { Field } from './Modal'
+import { apiFetch } from '../utils/api'
 
 export default function AddUserModal({ onClose, onAdded }) {
   const [form, setForm] = useState({
@@ -12,8 +13,6 @@ export default function AddUserModal({ onClose, onAdded }) {
     password: '',
     role: 'ROLE_USER',
   })
-
-  const auth = localStorage.getItem('auth')
 
   function handleChange(e) {
     const { name, value } = e.target
@@ -33,10 +32,9 @@ export default function AddUserModal({ onClose, onAdded }) {
       role: form.role,
     }
 
-    const res = await fetch('/api/v1/users', {
+    const res = await apiFetch('/api/v1/users', {
       method: 'POST',
       headers: {
-        Authorization: 'Basic ' + auth,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),

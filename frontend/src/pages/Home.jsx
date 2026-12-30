@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../styles/Home.css'
+import { apiFetch } from '../utils/api'
 
 const DEMO_USER = 'demo123'
 const DEMO_PASSWORD = 'demo123'
@@ -194,7 +195,7 @@ export default function Home() {
   const [carCount, setCarCount] = useState(null)
 
   useEffect(() => {
-    fetch('/api/v1/cars')
+    apiFetch('/api/v1/cars')
       .then(res => (res.ok ? res.json() : Promise.reject(res.status)))
       .then(cars => setCarCount(Array.isArray(cars) ? cars.length : null))
       .catch(() => setCarCount(null))

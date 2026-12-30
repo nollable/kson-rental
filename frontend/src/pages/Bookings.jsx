@@ -6,6 +6,7 @@ import { getErrorMessage } from '../utils/apiError'
 import { activeOfTotal, pluralDays } from '../utils/format'
 import { CarIcon, ClipboardIcon } from '../components/Icons'
 import '../styles/Bookings.css'
+import { apiFetch } from '../utils/api'
 
 const SORT_OPTIONS = [
   { key: 'none', label: 'Alla' },
@@ -23,20 +24,11 @@ export default function Bookings() {
   const [error, setError] = useState(null)
   const [sortOrder, setSortOrder] = useState('none')
 
-  const auth = localStorage.getItem('auth')
-
   // === STEG 1: Hämta alla bokningar för inloggad user ===
   useEffect(() => {
     async function fetchBookings() {
       try {
-        const response = await fetch(
-          '/api/v1/bookings/me',
-          {
-            headers: {
-              Authorization: 'Basic ' + auth,
-            },
-          }
-        )
+        const response = await apiFetch('/api/v1/bookings/me')
 
         // Inga bokningar ger 200 med en tom lista, så !ok betyder ett riktigt fel
         if (!response.ok) {
@@ -57,7 +49,7 @@ export default function Bookings() {
     }
 
     fetchBookings()
-  }, [auth])
+  }, [])
 
   // === STEG 2: Hämta info om bilarna som är kopplade till bokningarna ===
   useEffect(() => {
@@ -69,14 +61,7 @@ export default function Bookings() {
         if (cars[carId]) continue
 
         try {
-          const response = await fetch(
-            `/api/v1/cars/${carId}`,
-            {
-              headers: {
-                Authorization: 'Basic ' + auth,
-              },
-            }
-          )
+          const response = await apiFetch(`/api/v1/cars/${carId}`)
 
           if (!response.ok) continue
 
@@ -95,7 +80,7 @@ export default function Bookings() {
     if (bookings.length > 0) {
       loadCars()
     }
-  }, [bookings, cars, auth])
+  }, [bookings, cars])
 
   function getSortedBookings() {
     const sorted = [...bookings]

@@ -6,9 +6,9 @@ import './index.css'
 import './styles/themes.css'
 import './styles/ui.css'
 import App from './App.jsx'
-import { installSessionGuard } from './utils/sessionGuard'
+import { restoreSession } from './utils/api'
 
-installSessionGuard()
+await restoreSession()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
